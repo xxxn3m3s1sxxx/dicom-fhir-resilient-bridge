@@ -1,5 +1,7 @@
 # dicom-fhir-resilient-bridge
 
+[![CI](https://github.com/xxxn3m3s1sxxx/dicom-fhir-resilient-bridge/actions/workflows/test.yml/badge.svg)](https://github.com/xxxn3m3s1sxxx/dicom-fhir-resilient-bridge/actions/workflows/test.yml)
+
 **Autonome, selbstheilende DICOM-to-FHIR Integrations-Pipeline**
 Domain: Medizininformatik / E-Health Interoperabilität
 
@@ -17,6 +19,33 @@ Kern-Resilienz-Logik (Circuit Breaker, Dead Letter Queue, Exponential Backoff Re
 Filesystem → [Watcher] → Validation → Anonymization → AI Inference → FHIR R4 → [FHIR Server]
                               ↓                            ↓              ↓
                            Dead Letter Queue         Circuit Breaker   REST POST
+```
+
+```mermaid
+graph TB
+    subgraph Ingestion
+        A[(DICOM Source)] --> B[Directory Watcher]
+    end
+    subgraph Pipeline
+        B --> C[Validation]
+        C --> D[Anonymization<br/>PS3.15 Baseline]
+        D --> E[AI Inference<br/>simulated]
+        E --> F[FHIR R4 Builder]
+    end
+    subgraph Resilience
+        C -.->|corrupt| G[Dead Letter Queue]
+        E -.->|timeout| H[Circuit Breaker]
+        H -.->|retry| E
+        F -.->|failure| G
+    end
+    subgraph Interoperability
+        F --> I[[FHIR Server Stub]]
+        F --> J[FHIR Server<br/>external]
+    end
+    G --> K[Isolated Storage<br/>UUID-suffixed JSON]
+    style H fill:#ff6b6b,stroke:#333,color:#fff
+    style G fill:#ffd43b,stroke:#333
+    style I fill:#69db7c,stroke:#333
 ```
 
 - **Ingestion:** Watchdog-basierte Überwachung von Dateisystemen (drag & drop)
