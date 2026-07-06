@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dicom-fhir-resilient-bridge"
+version = "0.1.0"
+description = "Resiliente DICOM-to-FHIR Pipeline mit integrierter Fehlerisolation."
+authors = [
+  { name = "xxxn3m3s1sxxx", email = "208706660+xxxn3m3s1sxxx@users.noreply.github.com" },
+]
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pydicom>=3.0.0",
+    "requests>=2.28.0",
+    "watchdog>=3.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

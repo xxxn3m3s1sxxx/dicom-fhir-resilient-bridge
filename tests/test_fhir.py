@@ -1,0 +1,87 @@
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+import json
+from src.fhir import build_imaging_study, serialize
+
+
+def _make_dataset(**overrides) -> "pydicom.Dataset":
+    import pydicom
+    ds = pydicom.Dataset()
+    ds.PatientID = overrides.get("PatientID", "TEST-001")
+    ds.PatientName = overrides.get("PatientName", "Test")
+    ds.StudyInstanceUID = overrides.get("StudyInstanceUID", "1.2.3.4.5")
+    ds.SeriesInstanceUID = overrides.get("SeriesInstanceUID", "1.2.3.4.5.1")
+    ds.SOPInstanceUID = overrides.get("SOPInstanceUID", "1.2.3.4.5.2")
+    ds.Modality = overrides.get("Modality", "MR")
+    ds.StudyDate = overrides.get("StudyDate", "20260706")
+    ds.StudyTime = overrides.get("StudyTime", "123000")
+    return ds
+
+
+def test_resource_type_is_imaging_study():
+    ds = _make_dataset()
+    resource = build_imaging_study(ds)
+    assert resource["resourceType"] == "ImagingStudy"
+
+
+def test_has_fhir_profile_meta():
+    ds = _make_dataset()
+    resource = build_imaging_study(ds)
+    assert "http://hl7.org/fhir/StructureDefinition/ImagingStudy" in resource["meta"]["profile"]
+
+
+def test_subject_reference_uses_patient_id():
+    ds = _make_dataset(PatientID="SABES-001")
+    resource = build_imaging_study(ds)
+    assert resource["subject"]["reference"] == "Patient/SABES-001"
+
+
+def test_modality_code_from_dicom():
+    ds = _make_dataset(Modality="CT")
+    resource = build_imaging_study(ds)
+    assert resource["series"][0]["modality"]["code"] == "CT"
+
+
+def test_modality_fallback_without_series_uid():
+    ds = _make_dataset()
+    del ds.Modality
+    del ds.SeriesInstanceUID
+    resource = build_imaging_study(ds)
+    assert resource["series"][0]["modality"]["code"] == "OT"
+
+
+def test_series_instance_uid_mapped():
+    ds = _make_dataset(SeriesInstanceUID="1.2.3.4.99")
+    resource = build_imaging_study(ds)
+    assert resource["series"][0]["uid"] == "1.2.3.4.99"
+
+
+def test_iso_timestamp_from_study_date_time():
+    ds = _make_dataset(StudyDate="20240115", StudyTime="103000")
+    resource = build_imaging_study(ds)
+    assert resource["started"] == "2024-01-15T10:30:00Z"
+
+
+def test_serialize_returns_valid_json():
+    ds = _make_dataset()
+    resource = build_imaging_study(ds)
+    text = serialize(resource)
+    parsed = json.loads(text)
+    assert parsed["resourceType"] == "ImagingStudy"
+
+
+def test_number_of_series_and_instances():
+    ds = _make_dataset()
+    resource = build_imaging_study(ds)
+    assert resource["numberOfSeries"] == 1
+    assert resource["numberOfInstances"] == 1
+    assert len(resource["series"]) == 1
+    assert len(resource["series"][0]["instance"]) == 1
+
+
+def test_status_is_available():
+    ds = _make_dataset()
+    resource = build_imaging_study(ds)
+    assert resource["status"] == "available"
