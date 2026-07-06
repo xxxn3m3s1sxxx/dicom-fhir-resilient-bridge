@@ -123,7 +123,8 @@ with tempfile.TemporaryDirectory() as tmp:
     if platform.system() != "Windows":
         (root / "weird<file>.dcm").write_text("x")
         dlq.push(root / "weird<file>.dcm", "angles")
-        check("D3 special chars filename", (root / "dlq" / "weird<file>.dcm.json").exists())
+        d3_entries = list((root / "dlq").glob("weird<file>.dcm.*.json"))
+        check("D3 special chars filename", len(d3_entries) >= 1)
 
     # D4: UNICODE filename
     (root / "könnte.dcm").write_text("x")
