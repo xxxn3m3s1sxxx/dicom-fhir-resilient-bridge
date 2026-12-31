@@ -2,21 +2,23 @@
 
 [![CI](https://github.com/xxxn3m3s1sxxx/dicom-fhir-resilient-bridge/actions/workflows/test.yml/badge.svg)](https://github.com/xxxn3m3s1sxxx/dicom-fhir-resilient-bridge/actions/workflows/test.yml)
 
-**Autonome, selbstheilende DICOM-to-FHIR Integrations-Pipeline**
+**Prototyp: resiliente DICOM-to-FHIR Integrations-Pipeline (Demo)**
 Domain: Medizininformatik / E-Health Interoperabilität
+
+> **Hinweis (kein Klinikeinsatz):** Dieses Repository ist ein Architektur-/Demo-Prototyp. Es ist **nicht** als zertifiziertes Medizinprodukt validiert und ohne angebundene Klinik-Infrastruktur (Auth/OAuth, TLS, Persistenz, Monitoring, Betriebskonzept) **nicht** für den produktiven 24/7-Einsatz geeignet.
 
 ## Executive Summary
 
-Production-Grade Architecture Prototype für die moderne Gesundheits-IT. Die Pipeline schlägt eine nahtlose, automatisierte Brücke zwischen proprietären radiologischen Rohdaten (DICOM) und zukunftsfähigen, REST-konformen FHIR R4 Ressourcen. Entwickelt für Datenintegrität und Systemstabilität in hochkritischen Krankenhausumgebungen unter Last- und Fehlerszenarien.
+Architektur-Prototyp für eine DICOM-zu-FHIR-Brücke. Die Pipeline liest DICOM-Dateien, anonymisiert ausgewählte PII-Felder, erzeugt daraus FHIR-R4-`ImagingStudy`-Ressourcen und kann sie an einen lokalen FHIR-Stub-Server senden. Der Fokus liegt auf Resilienz-Mustern (Circuit Breaker, Dead Letter Queue, Retry) unter simulierten Fehler-/Lastszenarien.
 
-Kern-Resilienz-Logik (Circuit Breaker, Dead Letter Queue, Exponential Backoff Retry, Thread-Safety) ist auf produktivem Niveau implementiert und vollständig getestet.
+Kern-Resilienz-Logik (Circuit Breaker, Dead Letter Queue, Exponential Backoff Retry, Thread-Safety) ist im Prototyp implementiert und automatisiert geprüft (siehe Qualitätssicherung).
 
 ## System-Architektur & Design
 
 **Resilience-by-Design.** Modularer Aufbau entkoppelt Ingestion von Inferenz und Daten-Publikation.
 
 ```
-Filesystem → [Watcher] → Validation → Anonymization → AI Inference → FHIR R4 → [FHIR Server]
+Filesystem → [Watcher] → Validation → Anonymization → AI Inference → FHIR R4 → [lokaler FHIR-Stub-Server]
                               ↓                            ↓              ↓
                            Dead Letter Queue         Circuit Breaker   REST POST
 ```
@@ -65,56 +67,66 @@ graph TB
 
 ## Qualitätssicherung
 
-- **162 automatisierte Tests** (28 pytest + 67 Bug-Hunt R1 + 67 Bug-Hunt R2)
-- Edge-Case-Coverage: Path-Traversal, Encoding-Fehler, Timeouts, Parallelität, leere Datasets, Korruption, Unicode-Filenames, DLQ-Kollisionen
-- Continuous validation: Jeder Commit bestätigt alle 162 Tests
+- **30 pytest-Tests** lokal/grün (frischer Temp-venv, 2026-12-31, Python 3.14; 4 pydicom-Warnungen aus Testdaten).
+- **67 + 67 Bug-Hunt-Checks** (`tests/test_bughunt.py`, `tests/test_bughunt_r2.py`, standalone Check-Skripte) lokal/grün.
+- **CI (`.github/workflows/test.yml`)** führt auf Python 3.10–3.13 aus: `pytest tests/test_pipeline.py tests/test_fhir.py tests/test_fhir_client.py tests/test_fhir_server.py tests/test_watcher.py -v` (28 Tests) plus `python -c "import tests.test_bughunt"` und `python -c "import tests.test_bughunt_r2"`.
+- Edge-Case-Coverage (laut Tests/Checks): Path-Traversal, Encoding-Fehler, Timeouts, Parallelität, leere Datasets, Korruption, Unicode-Filenames, DLQ-Kollisionen.
 
 ## Quick Start
 
-Zero-Docker-Infrastruktur. Ein Befehl:
+Lokale Demo ohne Docker (Python >= 3.10):
 
 ```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
 python -m src demo --port 8899 --watch-dir ./incoming
 ```
 
-Startet FHIR-Stub-Server + Directory-Watcher + generiert Demo-DICOM. Der gesamte Workflow (File-Event → Validation → Anonymization → FHIR POST) läuft in Echtzeit.
+Startet einen lokalen FHIR-Stub-Server + Directory-Watcher und generiert ein Demo-DICOM. Der Ablauf (File-Event → Validation → Anonymisierung → FHIR POST an den lokalen Stub) läuft lokal; Beenden mit `Ctrl+C`.
+
+Nur die Oneshot-Demo (keine dauerhafte Watcher/Server-Session):
+
+```bash
+python -m src
+```
 
 ### Betriebsmodi
 
 | Befehl | Funktion |
 |---|---|
-| `python -m src` | Oneshot-Demo (4 Testszenarien) |
-| `python -m src server` | Standalone FHIR-Stub-Server |
-| `python -m src watch` | Directory-Watcher + FHIR-Server |
-| `python -m src demo` | Showroom: Watcher + Server + Demo-DICOM |
+| `python -m src` | Oneshot-Demo (4 Testszenarien, endet selbst) |
+| `python -m src server` | Lokaler FHIR-Stub-Server (blockierend, Ctrl+C zum Stoppen) |
+| `python -m src watch --watch-dir ./incoming` | Directory-Watcher + lokaler FHIR-Stub-Server (blockierend) |
+| `python -m src demo --watch-dir ./incoming` | Demo: Watcher + lokaler FHIR-Stub-Server + Demo-DICOM (blockierend) |
 
 ## Production Readiness & Road-to-Production
 
-Dieses Projekt ist ein **Production-Grade Architektur-Scaffold**. Die Kern-Resilienz ist produktionsreif, die peripheren Schichten (Auth, Persistence, Monitoring) sind als MVPs für die Demo ausgelegt.
+Dieses Projekt ist ein **Architektur-Scaffold/Prototyp**. Die Kern-Resilienz-Muster sind implementiert und getestet; die peripheren Schichten (Auth, Persistence, Monitoring) sind bewusst als Demo/MVP ausgelegt.
 
 | Bereich | Status | Anmerkung |
 |---|---|---|
-| **Resilienz (CB, DLQ, Retry)** | ✅ **Produktiv** | Vollständig implementiert, 162x getestet |
-| **FHIR R4 Interoperabilität** | ✅ **Produktiv** | Standard-konforme ImagingStudy-Generierung |
-| **PII-Anonymisierung** | ✅ **Produktiv** | PS3.15 Baseline (4 Tags; für Vollprofile → Roadmap) |
-| **Thread-Safety** | ✅ **Produktiv** | Verifiziert unter 100-facher Parallel-Last |
-| **Transport Security (TLS)** | 🏗️ **MVP** | Aktuell HTTP; HTTPS über Reverse-Proxy ergänzbar |
-| **Authentifizierung** | 🏗️ **MVP** | Kein OAuth/SMART-on-FHIR; für Demo-Isolation ausgelegt |
-| **Daten-Persistenz** | 🏗️ **MVP** | In-Memory; leicht durch DB-Adapter ersetzbar |
+| **Resilienz (CB, DLQ, Retry)** | ✅ **im Code umgesetzt** | Circuit Breaker/DLQ/Retry implementiert; lokal durch pytest + Bug-Hunt-Skripte geprüft (siehe Qualitätssicherung) |
+| **FHIR R4 Mapping (ImagingStudy)** | ✅ **im Code umgesetzt** | Erzeugt eine ImagingStudy-Ressource; Versand an lokalen Stub/konfigurierbaren HTTP-Endpunkt (kein zertifizierter Produktiv-FHIR-Server) |
+| **PII-Anonymisierung (Baseline)** | ✅ **im Code umgesetzt** | Pseudonymisiert PatientName/ID/BirthDate/InstitutionName (PS3.15-Baseline-Auszug, kein vollständiges De-Identification-Profil) |
+| **Thread-Safety** | ✅ **im Code geprüft** | Durch nebenläufige Tests/Bug-Hunt-Szenarien abgedeckt (keine Produktions-Lastgarantie) |
+| **Transport Security (TLS)** | 🏗️ **MVP** | Aktuell HTTP (lokaler Stub); HTTPS nur über externe Infrastruktur/Reverse-Proxy |
+| **Authentifizierung** | 🏗️ **MVP** | Kein OAuth/SMART-on-FHIR; Demo-Isolation, keine Zugriffskontrolle |
+| **Daten-Persistenz** | 🏗️ **MVP** | In-Memory (Stub); für echte Persistenz DB-Adapter nötig |
 | **Monitoring / Metriken** | 🏗️ **MVP** | Kein Prometheus/OTel; stdout-Logging vorhanden |
 | **CI/CD** | 🏗️ **MVP** | Bereit für GitHub-Actions-Integration |
 | **Deployment** | 🏗️ **MVP** | Standalone; Docker/K8s-Helm-Chart auf Roadmap |
 
 ### Architekten-Antwort auf "Ist das produktiv?"
 
-> *"Die Kern-Resilienz-Logik ist auf produktivem Niveau implementiert und vollständig getestet. Für den 24/7-Klinikeinsatz müssten die peripheren Schichten — Auth/OAuth, TLS, Monitoring und eine persistente Datenbank — an die Hausinfrastruktur angebunden werden. Die Architektur ist genau dafür entkoppelt."*
+> *"Die Kern-Resilienz-Logik (Circuit Breaker, DLQ, Retry) ist im Prototyp implementiert und automatisiert geprüft. Für einen realen Klinikeinsatz wären u. a. Auth/OAuth, TLS, Monitoring, persistente Speicherung, Betriebs-/Security-Härtung und eine medizinprodukt-/regulatorische Bewertung erforderlich. Die Code-Struktur trennt diese Schichten, ersetzt sie aber nicht."*
 
 ## Warum dieses Projekt?
 
-Demonstration von **System-Architektur-Kompetenz**:
+Demonstrationsziel (Prototyp):
 - Sicherheit (PII-Anonymisierung, Path-Traversal-Protection)
 - Standardisierung (FHIR R4, DICOM)
 - Ausfallsicherheit (Circuit Breaker, DLQ, Backoff, Thread-Safety)
 
-Die Lösung zeigt, dass der Entwickler nicht nur Code schreibt, sondern **Systemarchitekturen entwirft**, die im Klinikalltag bestehen.
+Das Repository zeigt die Umsetzung dieser Muster im Code; es ist kein Nachweis für Produktions- oder Klinikreife.
