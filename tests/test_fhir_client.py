@@ -28,6 +28,7 @@ def _stub_handler(responder):
     responder["port"] = server.server_address[1]
     t = threading.Thread(target=server.serve_forever, daemon=True)
     t.start()
+    server._serve_thread = t
     return server
 
 
@@ -48,6 +49,8 @@ def test_fhir_client_sends_resource():
         assert responder["body"]["resourceType"] == "ImagingStudy"
     finally:
         server.shutdown()
+        server.server_close()
+        server._serve_thread.join(timeout=5)
 
 
 def test_fhir_client_raises_on_rejection():
@@ -76,6 +79,8 @@ def test_fhir_client_raises_on_rejection():
             pass
     finally:
         server.shutdown()
+        server.server_close()
+        t.join(timeout=5)
 
 
 def test_fhir_client_raises_on_unreachable():

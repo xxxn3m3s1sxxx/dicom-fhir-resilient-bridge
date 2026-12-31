@@ -3,6 +3,7 @@ import tempfile
 import json
 import time
 import threading
+import warnings
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -186,9 +187,12 @@ print("=" * 60)
 
 def make_minimal(**kw):
     ds = pydicom.Dataset()
-    ds.PatientID = kw.get("PatientID", "T")
-    for k, v in kw.items():
-        setattr(ds, k, v)
+    with warnings.catch_warnings():
+        # Intentional invalid VR types/values in negative robustness tests; suppress expected pydicom warning locally only
+        warnings.simplefilter("ignore", UserWarning)
+        ds.PatientID = kw.get("PatientID", "T")
+        for k, v in kw.items():
+            setattr(ds, k, v)
     return ds
 
 # F1: completely empty dataset (no PatientID)
@@ -226,7 +230,10 @@ except Exception as e:
 
 # F6: StudyTime as int
 ds6 = make_minimal(StudyDate="20240115")
-ds6.StudyTime = 103000
+with warnings.catch_warnings():
+    # Intentional invalid VR type in negative robustness test; suppress expected pydicom warning locally only
+    warnings.simplefilter("ignore", UserWarning)
+    ds6.StudyTime = 103000
 try:
     r6 = build_imaging_study(ds6)
     check("F6 int StudyTime", bool(r6.get("started")))
