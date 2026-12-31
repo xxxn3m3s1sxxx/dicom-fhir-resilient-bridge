@@ -79,13 +79,15 @@ class DeadLetterQueue:
 class HealthcareDICOMPipeline:
     def __init__(self, dlq_dir: Path, fhir_output_dir: Optional[Path] = None,
                  ai_failure_rate: float = 0.25, fhir_failure_rate: float = 0.20,
-                 fhir_client: Optional[FhirClient] = None):
+                 fhir_client: Optional[FhirClient] = None,
+                 max_file_size_bytes: int = 256 * 1024 * 1024):
         self.circuit_breaker = CircuitBreaker()
         self.dlq = DeadLetterQueue(dlq_dir)
         self.fhir_output_dir = fhir_output_dir
         self.ai_failure_rate = ai_failure_rate
         self.fhir_failure_rate = fhir_failure_rate
         self.fhir_client = fhir_client
+        self.max_file_size_bytes = max(0, int(max_file_size_bytes))
         if self.fhir_output_dir is not None:
             try:
                 self.fhir_output_dir.mkdir(parents=True, exist_ok=True)
@@ -122,10 +124,17 @@ class HealthcareDICOMPipeline:
 
     def process(self, filepath: Path, max_retries: int = 4) -> None:
         try:
+            try:
+                size = filepath.stat().st_size
+            except FileNotFoundError:
+                raise
+            if self.max_file_size_bytes and size > self.max_file_size_bytes:
+                raise ValueError(
+                    f"DICOM file too large: {size} bytes exceeds limit {self.max_file_size_bytes}")
             ds = pydicom.dcmread(filepath, force=True)
             if 'PixelData' not in ds:
                 raise ValueError("Corrupt DICOM: Missing PixelData attribute.")
-        except (InvalidDicomError, ValueError, FileNotFoundError) as e:
+        except (InvalidDicomError, ValueError, FileNotFoundError, OSError) as e:
             self.dlq.push(filepath, str(e))
             return
 
@@ -160,7 +169,13 @@ class HealthcareDICOMPipeline:
             fhir_resource = build_imaging_study(safe_ds)
             if self.fhir_output_dir is not None:
                 safe_stem = filepath.stem.replace("..", "").replace("/", "").replace("\\", "")
-                fhir_path = self.fhir_output_dir / f"{safe_stem}.fhir.json"
+                safe_stem = "".join(ch for ch in safe_stem if ch.isalnum() or ch in ("-", "_", "."))
+                if not safe_stem or safe_stem in {".", ".."}:
+                    safe_stem = f"dicom-{uuid.uuid4().hex[:12]}"
+                fhir_path = (self.fhir_output_dir / f"{safe_stem}.fhir.json").resolve()
+                out_root = self.fhir_output_dir.resolve()
+                if not fhir_path.is_relative_to(out_root):
+                    raise ValueError("Unsafe FHIR output path")
                 fhir_path.write_text(fhir_serialize(fhir_resource), encoding='utf-8')
             self._transmit_fhir(fhir_resource)
             logger.info(f"FHIR ImagingStudy generated & transmitted: {filepath.name}")
