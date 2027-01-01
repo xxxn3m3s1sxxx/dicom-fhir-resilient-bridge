@@ -141,16 +141,19 @@ class HealthcareDICOMPipeline:
 
         safe_ds = self._anonymize(ds)
 
+        ai_succeeded = False
         for attempt in range(max_retries):
             if not self.circuit_breaker.can_execute():
                 logger.warning("Pipeline paused: Circuit Breaker active.")
-                break
+                self.dlq.push(filepath, "AI circuit breaker open")
+                return
 
             try:
                 self._transmit_to_ai_core(safe_ds)
                 self.circuit_breaker.record_success()
                 logger.info(
                     f"Inference success: {filepath.name} (Anonymized ID: {getattr(safe_ds, 'PatientID', 'UNKNOWN')})")
+                ai_succeeded = True
                 break
 
             except ConnectionError as e:
@@ -165,7 +168,11 @@ class HealthcareDICOMPipeline:
                 return
         else:
             logger.error(f"Max retries exhausted for AI inference: {filepath.name}.")
-            self.dlq.push(filepath, "Max retries exceeded (AI inference).")
+            self.dlq.push(filepath, "Max retries exceeded (AI inference)." )
+            return
+
+        if not ai_succeeded:
+            return
 
         try:
             fhir_resource = build_imaging_study(safe_ds)
