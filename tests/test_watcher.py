@@ -1,6 +1,7 @@
 import sys
 import time
 import tempfile
+import subprocess
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -93,3 +94,57 @@ def test_watcher_ignores_non_dicom():
             assert not (processed_dir / "readme.txt").exists()
         finally:
             watcher.stop()
+
+
+def test_watcher_module_imports_without_watchdog():
+    repo_root = Path(__file__).resolve().parent.parent
+    code = (
+        "import sys; "
+        "sys.path.insert(0, '.'); "
+        "sys.modules['watchdog']=None; "
+        "sys.modules['watchdog.observers']=None; "
+        "sys.modules['watchdog.events']=None; "
+        "import src.watcher as w; "
+        "print(w.HAS_WATCHDOG); "
+        "print(w.Observer is None); "
+        "print(w.FileSystemEventHandler is object)"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    output = (result.stdout or "") + (result.stderr or "")
+    assert result.returncode == 0, output
+    lines = [line.strip() for line in (result.stdout or "").splitlines() if line.strip()]
+    assert lines[-3:] == ["False", "True", "True"]
+
+
+def test_watcher_start_raises_clear_importerror_without_watchdog():
+    repo_root = Path(__file__).resolve().parent.parent
+    code = (
+        "import sys, tempfile; "
+        "sys.path.insert(0, '.'); "
+        "from pathlib import Path; "
+        "sys.modules['watchdog']=None; "
+        "sys.modules['watchdog.observers']=None; "
+        "sys.modules['watchdog.events']=None; "
+        "from src.watcher import DirectoryWatcher; "
+        "tmp = Path(tempfile.mkdtemp()); "
+        "w = DirectoryWatcher(tmp/'in', tmp/'out', lambda p: None); "
+        "w.start()"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    output = (result.stdout or "") + (result.stderr or "")
+    assert result.returncode != 0, output
+    assert "ImportError" in output
+    assert "watchdog is required for DirectoryWatcher" in output
+    assert "pip install watchdog" in output
