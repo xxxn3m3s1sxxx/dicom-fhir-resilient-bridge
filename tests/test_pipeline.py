@@ -90,3 +90,31 @@ def test_pipeline_rejects_missing_pixeldata():
         ds.save_as(no_pixel, implicit_vr=True, little_endian=True)
         pipeline.process(no_pixel)
         assert len(list((tmpdir / "dlq").iterdir())) == 1
+
+def test_pipeline_handles_missing_patient_id():
+    with tempfile.TemporaryDirectory() as tmp:
+        tmpdir = Path(tmp)
+        pipeline = HealthcareDICOMPipeline(
+            tmpdir / "dlq", fhir_output_dir=tmpdir / "fhir_out",
+            ai_failure_rate=0.0, fhir_failure_rate=0.0)
+        no_pid = tmpdir / "no_pid.dcm"
+        ds = pydicom.Dataset()
+        ds.StudyInstanceUID = "1.2.3.4.5.6.7.8"
+        ds.SeriesInstanceUID = "1.2.3.4.5.6.7.8.1"
+        ds.SOPInstanceUID = "1.2.3.4.5.6.7.8.2"
+        ds.Modality = "CT"
+        ds.StudyDate = "20260706"
+        ds.StudyTime = "120000"
+        ds.PixelData = b"\x00\x01"
+        ds.BitsAllocated = 8
+        ds.BitsStored = 8
+        ds.HighBit = 7
+        ds.PixelRepresentation = 0
+        ds.Rows = 1
+        ds.Columns = 1
+        ds.SamplesPerPixel = 1
+        ds.save_as(no_pid, implicit_vr=True, little_endian=True)
+        pipeline.process(no_pid)
+        assert len(list((tmpdir / "dlq").iterdir())) == 0
+        fhir_files = list((tmpdir / "fhir_out").glob("*.json"))
+        assert len(fhir_files) == 1

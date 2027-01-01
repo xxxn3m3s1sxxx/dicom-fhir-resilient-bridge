@@ -148,7 +148,8 @@ class HealthcareDICOMPipeline:
             try:
                 self._transmit_to_ai_core(safe_ds)
                 self.circuit_breaker.record_success()
-                logger.info(f"Inference success: {filepath.name} (Anonymized ID: {safe_ds.PatientID})")
+                logger.info(
+                    f"Inference success: {filepath.name} (Anonymized ID: {getattr(safe_ds, 'PatientID', 'UNKNOWN')})")
                 break
 
             except ConnectionError as e:
