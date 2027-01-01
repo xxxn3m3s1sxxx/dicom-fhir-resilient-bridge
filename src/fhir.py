@@ -74,7 +74,12 @@ def build_imaging_study(ds: pydicom.FileDataset) -> Dict[str, Any]:
     study_uid = _uid_or_fallback(ds, 'StudyInstanceUID')
     series_uid = _uid_or_fallback(ds, 'SeriesInstanceUID')
     instance_uid = _uid_or_fallback(ds, 'SOPInstanceUID')
-    patient_id = str(ds.data_element('PatientID').value) if 'PatientID' in ds else "UNKNOWN"
+    patient_id = "UNKNOWN"
+    if 'PatientID' in ds:
+        raw = ds.data_element('PatientID').value
+        val = str(raw).strip() if raw is not None else ""
+        if val:
+            patient_id = val
     modality = _modality_code(ds)
     started = _iso_timestamp(ds)
 
