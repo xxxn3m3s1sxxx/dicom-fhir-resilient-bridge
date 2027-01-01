@@ -576,5 +576,14 @@ def main() -> int:
     return 1 if failed else 0
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+def _run_as_script() -> None:
+    # Execute when run directly or when CI imports the module via
+    # `python -c "import tests.test_bughunt..."`.
+    if __name__ == "__main__":
+        sys.exit(main())
+    if sys.argv[:1] == ["-c"]:
+        sys.exit(main())
+
+
+_run_as_script()
+
