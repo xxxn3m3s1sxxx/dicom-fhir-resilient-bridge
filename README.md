@@ -67,9 +67,9 @@ graph TB
 
 ## Qualitätssicherung
 
-- **34 pytest-Tests** lokal/grün (frischer Temp-venv, 2026-12-31, Python 3.14.3; 4 pydicom-Warnungen aus Testdaten).
-- **67 + 67 Bug-Hunt-Checks** (`tests/test_bughunt.py`, `tests/test_bughunt_r2.py`, standalone Check-Skripte) lokal/grün.
-- **CI (`.github/workflows/test.yml`)** führt auf Python 3.10–3.13 aus: `pytest tests/test_pipeline.py tests/test_fhir.py tests/test_fhir_client.py tests/test_fhir_server.py tests/test_watcher.py -v` (30 Tests) plus `python -c "import tests.test_bughunt"` und `python -c "import tests.test_bughunt_r2"`.
+- **43 pytest-Tests** lokal/grün gemessen (frischer Clone/Temp-venv, 2026-12-31, Python 3.14.3; `pytest -q -W default -p no:cacheprovider`, Exit-Code 0).
+- **67 + 67 Bug-Hunt-Checks** (`tests/test_bughunt.py`, `tests/test_bughunt_r2.py`, standalone Check-Skripte) lokal/grün (je Exit-Code 0).
+- **CI (`.github/workflows/test.yml`)** läuft auf Python 3.10-3.13 (ubuntu-latest) aus: `pytest tests/test_pipeline.py tests/test_fhir.py tests/test_fhir_client.py tests/test_fhir_server.py tests/test_watcher.py -v` (36 Tests) plus `python -c "import tests.test_bughunt"` und `python -c "import tests.test_bughunt_r2"`.
 - Edge-Case-Coverage (laut Tests/Checks): Path-Traversal, Encoding-Fehler, Timeouts, Parallelität, leere Datasets, Korruption, Unicode-Filenames, DLQ-Kollisionen.
 
 ## Quick Start
@@ -81,6 +81,7 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate
 # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
+# Für lokale Entwicklung/Tests (pyproject): pip install -e ".[dev]"
 python -m src demo --port 8899 --watch-dir ./incoming
 ```
 
