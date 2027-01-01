@@ -42,3 +42,5 @@ class FhirClient:
             raise ConnectionError("FHIR server timeout")
         except requests.exceptions.ConnectionError as e:
             raise ConnectionError(f"FHIR server unreachable: {e}")
+        except requests.exceptions.RequestException as e:
+            raise ConnectionError(f"FHIR request failed: {e}")
