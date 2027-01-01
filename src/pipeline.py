@@ -63,6 +63,7 @@ class DeadLetterQueue:
         self.storage_path.mkdir(parents=True, exist_ok=True)
 
     def push(self, file_path: Path, error_reason: str) -> None:
+        self.storage_path.mkdir(parents=True, exist_ok=True)
         unique = uuid.uuid4().hex[:12]
         dlq_entry = self.storage_path / f"{file_path.name}.{unique}.json"
         error_data = {
