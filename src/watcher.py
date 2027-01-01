@@ -1,6 +1,7 @@
 import time
 import logging
 import threading
+import uuid
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -37,13 +38,20 @@ class _DicomHandler(FileSystemEventHandler):
         if dest.suffix.lower() in (".dcm", ".dicm"):
             self._handle(dest)
 
+    def _safe_target(self, filepath: Path) -> Path:
+        target = self.processed_dir / filepath.name
+        if target.exists():
+            unique = uuid.uuid4().hex[:12]
+            target = self.processed_dir / f"{filepath.stem}.{unique}{filepath.suffix}"
+        return target
+
     def _handle(self, filepath: Path) -> None:
         logger.info(f"Watcher detected: {filepath.name}")
         try:
             self.process_callback(filepath)
-            target = self.processed_dir / filepath.name
+            target = self._safe_target(filepath)
             filepath.replace(target)
-            logger.info(f"Moved to processed/: {filepath.name}")
+            logger.info(f"Moved to processed/: {target.name}")
         except Exception as e:
             logger.error(f"Watcher failed on {filepath.name}: {e}")
 
@@ -56,6 +64,13 @@ class DirectoryWatcher:
         self.process_callback = process_callback
         self._observer: Optional[Observer] = None
         self._thread: Optional[threading.Thread] = None
+
+    def _safe_target(self, filepath: Path) -> Path:
+        target = self.processed_dir / filepath.name
+        if target.exists():
+            unique = uuid.uuid4().hex[:12]
+            target = self.processed_dir / f"{filepath.stem}.{unique}{filepath.suffix}"
+        return target
 
     def start(self) -> None:
         if not HAS_WATCHDOG:
@@ -79,7 +94,7 @@ class DirectoryWatcher:
                 logger.info(f"Watcher processing existing: {f.name}")
                 try:
                     self.process_callback(f)
-                    target = self.processed_dir / f.name
+                    target = self._safe_target(f)
                     f.replace(target)
                 except Exception as e:
                     logger.error(f"Watcher failed on existing {f.name}: {e}")

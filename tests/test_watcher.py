@@ -148,3 +148,30 @@ def test_watcher_start_raises_clear_importerror_without_watchdog():
     assert "ImportError" in output
     assert "watchdog is required for DirectoryWatcher" in output
     assert "pip install watchdog" in output
+
+def test_watcher_preserves_processed_file_on_name_collision():
+    processed = []
+    with tempfile.TemporaryDirectory() as tmp:
+        watch_dir = Path(tmp) / "incoming"
+        processed_dir = Path(tmp) / "processed"
+
+        def cb(path: Path):
+            processed.append(path.name)
+
+        watcher = DirectoryWatcher(watch_dir, processed_dir, cb)
+        watcher.start()
+        try:
+            first = watch_dir / "study.dcm"
+            first.write_bytes(b"first")
+            time.sleep(1.5)
+            second = watch_dir / "study.dcm"
+            second.write_bytes(b"second")
+            time.sleep(1.5)
+        finally:
+            watcher.stop()
+
+        assert processed.count("study.dcm") == 2
+        files = sorted(processed_dir.iterdir())
+        assert len(files) == 2
+        contents = sorted(p.read_bytes() for p in files)
+        assert contents == [b"first", b"second"]
