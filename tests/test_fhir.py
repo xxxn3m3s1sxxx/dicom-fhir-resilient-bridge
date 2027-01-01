@@ -101,3 +101,24 @@ def test_empty_patient_id_falls_back_to_unknown():
     ds = _make_dataset(PatientID="")
     resource = build_imaging_study(ds)
     assert resource["subject"]["reference"] == "Patient/UNKNOWN"
+
+def test_modality_whitespace_and_missing_fallbacks():
+    import warnings
+
+    # empty / whitespace-only / invalid whitespace -> fallback hierarchy (GEN when SeriesInstanceUID present)
+    assert build_imaging_study(_make_dataset(Modality=""))["series"][0]["modality"]["code"] == "GEN"
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        ds_space = _make_dataset(Modality="   ")
+        ds_tabnl = _make_dataset(Modality="\t\n")
+    assert build_imaging_study(ds_space)["series"][0]["modality"]["code"] == "GEN"
+    assert build_imaging_study(ds_tabnl)["series"][0]["modality"]["code"] == "GEN"
+    assert build_imaging_study(_make_dataset(Modality=None))["series"][0]["modality"]["code"] == "GEN"
+
+    # missing tag -> fallback hierarchy
+    ds_missing = _make_dataset()
+    delattr(ds_missing, "Modality")
+    assert build_imaging_study(ds_missing)["series"][0]["modality"]["code"] == "GEN"
+
+    # padded value is normalized
+    assert build_imaging_study(_make_dataset(Modality=" CT "))["series"][0]["modality"]["code"] == "CT"
