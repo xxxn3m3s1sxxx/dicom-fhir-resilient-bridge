@@ -3,6 +3,8 @@ import logging
 import uuid
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
+
+MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024
 from typing import Optional
 
 logger = logging.getLogger("SABES_System_Architect")
@@ -56,6 +58,10 @@ class _FhirHandler(BaseHTTPRequestHandler):
         if length == 0:
             self._respond(400, self._operation_outcome(
                 400, "Empty request body"))
+            return
+        if length > MAX_REQUEST_BODY_BYTES:
+            self._respond(413, self._operation_outcome(
+                413, "Request body too large"))
             return
 
         try:
