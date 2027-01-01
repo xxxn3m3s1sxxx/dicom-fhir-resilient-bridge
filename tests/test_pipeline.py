@@ -60,6 +60,18 @@ def test_dlq_isolates_file():
         assert len(entries) == 1
         assert entries[0].name.startswith("test.dcm")
 
+def test_dlq_push_recreates_missing_directory():
+    with tempfile.TemporaryDirectory() as tmp:
+        dlq = DeadLetterQueue(Path(tmp) / "dlq")
+        import shutil
+        shutil.rmtree(Path(tmp) / "dlq")
+        dummy = Path(tmp) / "test.dcm"
+        dummy.write_text("garbage")
+        dlq.push(dummy, "Corrupt data")
+        entries = list(Path(tmp).glob("dlq/*"))
+        assert len(entries) == 1
+        assert entries[0].name.startswith("test.dcm")
+
 
 def test_pipeline_rejects_corrupt_dicom():
     with tempfile.TemporaryDirectory() as tmp:
