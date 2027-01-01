@@ -66,6 +66,11 @@ class _FhirHandler(BaseHTTPRequestHandler):
                 400, f"Invalid JSON: {e}"))
             return
 
+        if not isinstance(resource, dict):
+            self._respond(400, self._operation_outcome(
+                400, "Request body must be a JSON object"))
+            return
+
         if resource.get("resourceType") != "ImagingStudy":
             self._respond(400, self._operation_outcome(
                 400, f"Expected ImagingStudy, got {resource.get('resourceType')}"))
