@@ -30,13 +30,13 @@ class CircuitBreaker:
         self.failures += 1
         if self.state == "HALF_OPEN":
             self.state = "OPEN"
-            self.last_failure_time = time.time()
+            self.last_failure_time = time.monotonic()
             self.failures = 0
             logger.critical("Circuit Breaker OPEN - Single failure in HALF_OPEN state.")
             return
         if self.failures >= self.failure_threshold:
             self.state = "OPEN"
-            self.last_failure_time = time.time()
+            self.last_failure_time = time.monotonic()
             logger.critical("Circuit Breaker OPEN - External AI Module isolated.")
 
     def record_success(self) -> None:
@@ -47,7 +47,7 @@ class CircuitBreaker:
         if self.state == "CLOSED":
             return True
         if self.state == "OPEN":
-            if time.time() - self.last_failure_time > self.recovery_timeout:
+            if time.monotonic() - self.last_failure_time >= self.recovery_timeout:
                 self.state = "HALF_OPEN"
                 logger.info("Circuit Breaker HALF_OPEN - Probing subsystem connection.")
                 return True
