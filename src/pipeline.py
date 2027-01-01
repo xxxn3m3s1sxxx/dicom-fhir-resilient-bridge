@@ -188,7 +188,10 @@ class HealthcareDICOMPipeline:
                     raise ValueError("Unsafe FHIR output path")
             self._transmit_fhir(fhir_resource)
             if fhir_path is not None:
-                fhir_path.write_text(fhir_serialize(fhir_resource), encoding='utf-8')
+                try:
+                    fhir_path.write_text(fhir_serialize(fhir_resource), encoding='utf-8')
+                except Exception as e:
+                    logger.error(f"FHIR output write failed after successful transmission: {e}")
             logger.info(f"FHIR ImagingStudy generated & transmitted: {filepath.name}")
         except ConnectionError as e:
             logger.warning(f"FHIR transmission failed (DLQ): {e}")
