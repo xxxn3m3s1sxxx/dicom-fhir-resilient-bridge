@@ -140,3 +140,27 @@ def test_server_rejects_invalid_content_length():
     assert payload["resourceType"] == "OperationOutcome"
     conn.close()
     server.stop()
+
+def test_server_rejects_non_object_json_body():
+    server = FhirServer(port=0)
+    server.start()
+    port = server._server.server_address[1]
+
+    import http.client
+    conn = http.client.HTTPConnection("localhost", port, timeout=3)
+    body = b"[]"
+    conn.request(
+        "POST",
+        "/fhir/ImagingStudy",
+        body=body,
+        headers={
+            "Content-Type": "application/fhir+json",
+            "Content-Length": str(len(body)),
+        },
+    )
+    resp = conn.getresponse()
+    assert resp.status == 400
+    payload = json.loads(resp.read())
+    assert payload["resourceType"] == "OperationOutcome"
+    conn.close()
+    server.stop()
