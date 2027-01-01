@@ -90,3 +90,11 @@ def test_fhir_client_raises_on_unreachable():
         assert False, "Expected ConnectionError"
     except ConnectionError:
         pass
+
+def test_fhir_client_normalizes_invalid_url_to_connection_error():
+    client = FhirClient(base_url="ftp://badhost:9999/fhir", timeout=1)
+    try:
+        client.send({"resourceType": "ImagingStudy"})
+        assert False, "Expected ConnectionError"
+    except ConnectionError:
+        pass
