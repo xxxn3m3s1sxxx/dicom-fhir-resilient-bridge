@@ -42,7 +42,17 @@ class _FhirHandler(BaseHTTPRequestHandler):
                 404, f"Endpoint not found: {self.path}"))
             return
 
-        length = int(self.headers.get("Content-Length", 0))
+        raw_length = self.headers.get("Content-Length", "0")
+        try:
+            length = int(raw_length)
+        except (TypeError, ValueError):
+            self._respond(400, self._operation_outcome(
+                400, "Invalid Content-Length header"))
+            return
+        if length < 0:
+            self._respond(400, self._operation_outcome(
+                400, "Invalid Content-Length header"))
+            return
         if length == 0:
             self._respond(400, self._operation_outcome(
                 400, "Empty request body"))

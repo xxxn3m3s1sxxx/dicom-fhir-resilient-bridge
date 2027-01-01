@@ -120,3 +120,23 @@ def test_server_returns_bundle_on_get():
     assert body["resourceType"] == "Bundle"
     assert body["total"] == 1
     server.stop()
+
+def test_server_rejects_invalid_content_length():
+    server = FhirServer(port=0)
+    server.start()
+    port = server._server.server_address[1]
+
+    import http.client
+    conn = http.client.HTTPConnection("localhost", port, timeout=3)
+    body = b'{"resourceType":"ImagingStudy"}'
+    conn.putrequest("POST", "/fhir/ImagingStudy")
+    conn.putheader("Content-Type", "application/fhir+json")
+    conn.putheader("Content-Length", "abc")
+    conn.endheaders()
+    conn.send(body)
+    resp = conn.getresponse()
+    assert resp.status == 400
+    payload = json.loads(resp.read())
+    assert payload["resourceType"] == "OperationOutcome"
+    conn.close()
+    server.stop()
