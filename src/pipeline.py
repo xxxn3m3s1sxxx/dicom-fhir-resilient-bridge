@@ -176,6 +176,7 @@ class HealthcareDICOMPipeline:
 
         try:
             fhir_resource = build_imaging_study(safe_ds)
+            fhir_path = None
             if self.fhir_output_dir is not None:
                 safe_stem = filepath.stem.replace("..", "").replace("/", "").replace("\\", "")
                 safe_stem = "".join(ch for ch in safe_stem if ch.isalnum() or ch in ("-", "_", "."))
@@ -185,8 +186,9 @@ class HealthcareDICOMPipeline:
                 out_root = self.fhir_output_dir.resolve()
                 if not fhir_path.is_relative_to(out_root):
                     raise ValueError("Unsafe FHIR output path")
-                fhir_path.write_text(fhir_serialize(fhir_resource), encoding='utf-8')
             self._transmit_fhir(fhir_resource)
+            if fhir_path is not None:
+                fhir_path.write_text(fhir_serialize(fhir_resource), encoding='utf-8')
             logger.info(f"FHIR ImagingStudy generated & transmitted: {filepath.name}")
         except ConnectionError as e:
             logger.warning(f"FHIR transmission failed (DLQ): {e}")
