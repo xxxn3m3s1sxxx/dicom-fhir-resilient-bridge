@@ -49,10 +49,12 @@ def _iso_timestamp(ds: pydicom.FileDataset) -> str:
     except Exception:
         raw_date = raw_time = None
 
-    if raw_date is not None and raw_time is not None:
+    if raw_date is not None:
         try:
             if isinstance(raw_date, (bytes, bytearray)):
                 raw_date = raw_date.decode("ascii", errors="replace")
+            if raw_time is None:
+                raw_time = "000000"
             if isinstance(raw_time, (bytes, bytearray)):
                 raw_time = raw_time.decode("ascii", errors="replace")
             date_str = str(raw_date).strip().replace(" ", "0")
