@@ -109,86 +109,89 @@ def run_server(port: int) -> None:
 def run_watch(watch_dir: str, port: int) -> None:
     server = FhirServer(port=port)
     server.start()
-
-    client = FhirClient(base_url=server.base_url)
-    pipeline = HealthcareDICOMPipeline(
-        TEMP_DIR / "dlq",
-        fhir_output_dir=TEMP_DIR / "fhir_output",
-        fhir_client=client,
-        ai_failure_rate=0.0,
-    )
-
-    watch_path = Path(watch_dir).resolve()
-    processed_path = watch_path.parent / "processed"
-    watcher = DirectoryWatcher(watch_path, processed_path, pipeline.process)
-    watcher.start()
-
-    logger.info(f"Watching {watch_path} for .dcm files...")
-    logger.info(f"FHIR server on {server.base_url}")
-    logger.info("Drop a .dcm file into the watch folder to process it.")
-    logger.info("Press Ctrl+C to stop.")
+    watcher = None
 
     try:
+        client = FhirClient(base_url=server.base_url)
+        pipeline = HealthcareDICOMPipeline(
+            TEMP_DIR / "dlq",
+            fhir_output_dir=TEMP_DIR / "fhir_output",
+            fhir_client=client,
+            ai_failure_rate=0.0,
+        )
+
+        watch_path = Path(watch_dir).resolve()
+        processed_path = watch_path.parent / "processed"
+        watcher = DirectoryWatcher(watch_path, processed_path, pipeline.process)
+        watcher.start()
+
+        logger.info(f"Watching {watch_path} for .dcm files...")
+        logger.info(f"FHIR server on {server.base_url}")
+        logger.info("Drop a .dcm file into the watch folder to process it.")
+        logger.info("Press Ctrl+C to stop.")
+
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
         pass
     finally:
-        watcher.stop()
+        if watcher is not None:
+            watcher.stop()
         server.stop()
 
 
 def run_demo(watch_dir: str, port: int) -> None:
     server = FhirServer(port=port)
     server.start()
+    watcher = None
 
-    client = FhirClient(base_url=server.base_url)
-    pipeline = HealthcareDICOMPipeline(
-        TEMP_DIR / "dlq",
-        fhir_output_dir=TEMP_DIR / "fhir_output",
-        fhir_client=client,
-        ai_failure_rate=0.0,
-    )
-
-    watch_path = Path(watch_dir).resolve()
-    processed_path = watch_path.parent / "processed"
-    watcher = DirectoryWatcher(watch_path, processed_path, pipeline.process)
-    watcher.start()
-
-    logger.info("=" * 60)
-    logger.info("SABES Full Showroom — Watcher + FHIR Server live")
-    logger.info("=" * 60)
-    logger.info(f"  Watch folder: {watch_path}")
-    logger.info(f"  FHIR server:  {server.base_url}")
-    logger.info(f"  Processed:    {processed_path}")
-    logger.info("-" * 60)
-
-    demo_file = watch_path / "showroom_demo.dcm"
-    logger.info(f"Generating demo DICOM: {demo_file.name}")
-    _make_mock_dicom(demo_file)
-
-    poll_start = time.time()
-    while time.time() - poll_start < 5:
-        if server.stored_resources():
-            break
-        time.sleep(0.3)
-
-    logger.info(f"\nStored ImagingStudies on FHIR server: {len(server.stored_resources())}")
-    for r in server.stored_resources():
-        logger.info(f"  {r['id']} — Patient: {r['subject']['reference']}, "
-                    f"Modality: {r['series'][0]['modality']['code']}")
-
-    logger.info("\nReady for more files. Press Ctrl+C to stop.")
     try:
+        client = FhirClient(base_url=server.base_url)
+        pipeline = HealthcareDICOMPipeline(
+            TEMP_DIR / "dlq",
+            fhir_output_dir=TEMP_DIR / "fhir_output",
+            fhir_client=client,
+            ai_failure_rate=0.0,
+        )
+
+        watch_path = Path(watch_dir).resolve()
+        processed_path = watch_path.parent / "processed"
+        watcher = DirectoryWatcher(watch_path, processed_path, pipeline.process)
+        watcher.start()
+
+        logger.info("=" * 60)
+        logger.info("SABES Full Showroom - Watcher + FHIR Server live")
+        logger.info("=" * 60)
+        logger.info(f"  Watch folder: {watch_path}")
+        logger.info(f"  FHIR server:  {server.base_url}")
+        logger.info(f"  Processed:    {processed_path}")
+        logger.info("-" * 60)
+
+        demo_file = watch_path / "showroom_demo.dcm"
+        logger.info(f"Generating demo DICOM: {demo_file.name}")
+        _make_mock_dicom(demo_file)
+
+        poll_start = time.time()
+        while time.time() - poll_start < 5:
+            if server.stored_resources():
+                break
+            time.sleep(0.3)
+
+        logger.info(f"\nStored ImagingStudies on FHIR server: {len(server.stored_resources())}")
+        for r in server.stored_resources():
+            logger.info(f"  {r['id']} - Patient: {r['subject']['reference']}, "
+                        f"Modality: {r['series'][0]['modality']['code']}")
+
+        logger.info("\nReady for more files. Press Ctrl+C to stop.")
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
         pass
     finally:
-        watcher.stop()
+        if watcher is not None:
+            watcher.stop()
         server.stop()
         logger.info("\nShowroom shutdown complete.")
-
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
