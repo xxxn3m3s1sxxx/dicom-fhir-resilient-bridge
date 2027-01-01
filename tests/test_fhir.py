@@ -122,3 +122,9 @@ def test_modality_whitespace_and_missing_fallbacks():
 
     # padded value is normalized
     assert build_imaging_study(_make_dataset(Modality=" CT "))["series"][0]["modality"]["code"] == "CT"
+
+def test_missing_study_time_uses_known_study_date():
+    ds = _make_dataset(StudyDate="20240115")
+    delattr(ds, "StudyTime")
+    resource = build_imaging_study(ds)
+    assert resource["started"] == "2024-01-15T00:00:00Z"
