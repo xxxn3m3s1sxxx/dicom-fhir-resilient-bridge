@@ -31,8 +31,9 @@ def _uid_or_fallback(ds: pydicom.FileDataset, tag: str, fallback: str = None) ->
 def _modality_code(ds: pydicom.FileDataset) -> str:
     if 'Modality' in ds:
         val = ds.data_element('Modality').value
-        if val:
-            return str(val)
+        s = str(val).strip() if val is not None else ""
+        if s:
+            return s
         if 'SeriesInstanceUID' in ds:
             return "GEN"
         return "OT"
