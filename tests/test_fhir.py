@@ -85,3 +85,14 @@ def test_status_is_available():
     ds = _make_dataset()
     resource = build_imaging_study(ds)
     assert resource["status"] == "available"
+
+def test_invalid_study_datetime_falls_back():
+    from datetime import datetime
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        ds = _make_dataset(StudyDate="20249999", StudyTime="990000")
+    resource = build_imaging_study(ds)
+    assert resource["started"] != "2024-99-99T99:00:00Z"
+    datetime.strptime(resource["started"], "%Y-%m-%dT%H:%M:%SZ")

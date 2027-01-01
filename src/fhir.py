@@ -60,6 +60,10 @@ def _iso_timestamp(ds: pydicom.FileDataset) -> str:
                 raise ValueError("invalid date")
             if len(time_str) < 6:
                 time_str = time_str.ljust(6, "0")
+            if len(time_str) < 6 or not time_str[:6].isdigit():
+                raise ValueError("invalid time")
+            # Validate real calendar/time ranges (rejects e.g. month 99 / hour 99).
+            datetime.strptime(f"{date_str[:8]}{time_str[:6]}", "%Y%m%d%H%M%S")
             return f"{date_str[:4]}-{date_str[4:6]}-{date_str[6:8]}T{time_str[:2]}:{time_str[2:4]}:{time_str[4:6]}Z"
         except Exception:
             pass
@@ -113,3 +117,4 @@ def build_imaging_study(ds: pydicom.FileDataset) -> Dict[str, Any]:
 
 def serialize(resource: Dict[str, Any], indent: int = 2) -> str:
     return json.dumps(resource, indent=indent, default=str)
+
