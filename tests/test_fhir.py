@@ -96,3 +96,8 @@ def test_invalid_study_datetime_falls_back():
     resource = build_imaging_study(ds)
     assert resource["started"] != "2024-99-99T99:00:00Z"
     datetime.strptime(resource["started"], "%Y-%m-%dT%H:%M:%SZ")
+
+def test_empty_patient_id_falls_back_to_unknown():
+    ds = _make_dataset(PatientID="")
+    resource = build_imaging_study(ds)
+    assert resource["subject"]["reference"] == "Patient/UNKNOWN"
