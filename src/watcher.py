@@ -11,6 +11,8 @@ try:
     from watchdog.events import FileSystemEventHandler
     HAS_WATCHDOG = True
 except ImportError:
+    Observer = None
+    FileSystemEventHandler = object
     HAS_WATCHDOG = False
 
 
