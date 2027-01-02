@@ -23,14 +23,22 @@ IMAGING_STUDY_PROFILE = "http://hl7.org/fhir/StructureDefinition/ImagingStudy"
 
 def _uid_or_fallback(ds: pydicom.FileDataset, tag: str, fallback: str = None) -> str:
     if tag in ds:
-        val = ds.data_element(tag).value
-        return str(val) if val else (fallback or f"urn:uuid:{uuid.uuid4()}")
+        try:
+            val = ds.data_element(tag).value
+        except Exception:
+            val = None
+        if val:
+            return str(val)
+        return fallback or f"urn:uuid:{uuid.uuid4()}"
     return fallback or f"urn:uuid:{uuid.uuid4()}"
 
 
 def _modality_code(ds: pydicom.FileDataset) -> str:
     if 'Modality' in ds:
-        val = ds.data_element('Modality').value
+        try:
+            val = ds.data_element('Modality').value
+        except Exception:
+            val = None
         s = str(val).strip() if val is not None else ""
         if s:
             return s
@@ -79,7 +87,10 @@ def build_imaging_study(ds: pydicom.FileDataset) -> Dict[str, Any]:
     instance_uid = _uid_or_fallback(ds, 'SOPInstanceUID')
     patient_id = "UNKNOWN"
     if 'PatientID' in ds:
-        raw = ds.data_element('PatientID').value
+        try:
+            raw = ds.data_element('PatientID').value
+        except Exception:
+            raw = None
         val = str(raw).strip() if raw is not None else ""
         if val:
             patient_id = val
